@@ -11,7 +11,7 @@ class Net(nn.Module):
         self.batchNorm1 = nn.BatchNorm1d(1024)
         self.relu1 = nn.ReLU()
         self.dropout1 = nn.Dropout(0.4)
-
+''
         # Capa 2: 1024 -> 512
         self.linear2 = nn.Linear(1024, 512)
         self.batchNorm2 = nn.BatchNorm1d(512)

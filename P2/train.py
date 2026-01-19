@@ -2,6 +2,7 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from tqdm import tqdm
+import matplotlib.pyplot as plt
 
 from dataset import load_cifar10_data
 from dataloader import create_dataloaders
@@ -48,15 +49,30 @@ print("Params: ", count_parameters(net))
 ####################################################################
 
 criterion = nn.CrossEntropyLoss()
-# AdamW con mejor learning rate y weight decay
-optimizer = optim.AdamW(net.parameters(), lr=0.001, weight_decay=0.01)
-print("Optimizer: AdamW with lr=0.001, weight_decay=0.01")
-
-# Cosine Annealing Scheduler para mejor convergencia
-scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=200, eta_min=1e-6)
-print("Scheduler: CosineAnnealingLR")
-
+# Training epochs
 epochs = 100
+
+# Loss
+criterion = nn.CrossEntropyLoss()
+
+# Optimizer: AdamW with stronger weight decay to improve generalization
+# Weight decay encourages smaller weights which typically improves generalization.
+optimizer = optim.AdamW(net.parameters(), lr=0.001, weight_decay=0.05)
+print("Optimizer: AdamW with lr=0.001, weight_decay=0.05")
+
+# Scheduler: Cosine Annealing for smooth LR decay (use one full cycle over `epochs`).
+# This helps the model "settle" gently and can reduce overfitting compared to a high
+# constant LR late in training.
+# scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=1e-6)
+# print("Scheduler: CosineAnnealingLR (T_max=epochs)")
+
+# Alternative (commented): if you prefer ReduceLROnPlateau, consider lowering factor
+# and increasing patience, e.g.:
+scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='min', factor=0.1, patience=5)
+print("Scheduler: ReduceLROnPlateau (factor=0.1, patience=5)")
+# Lists to store accuracy history
+train_acc_history = []
+test_acc_history = []
 
 
 ####################################################################
@@ -126,12 +142,20 @@ for epoch in range(epochs):
     test_loss /= len(test_dataloader)
     test_accuracy = 100. * test_correct / len(test_dataloader.dataset)
 
+    # Record accuracies for plotting
+    train_acc_history.append(train_accuracy)
+    test_acc_history.append(test_accuracy)
+
     print("[Epoch {}] Train Loss: {:.6f} - Test Loss: {:.6f} - Train Accuracy: {:.2f}% - Test Accuracy: {:.2f}% - LR: {:.6f}".format(
         epoch + 1, train_loss, test_loss, train_accuracy, test_accuracy, optimizer.param_groups[0]['lr']
     ))
 
-    # Update learning rate
-    scheduler.step()
+    # Update learning rate (ReduceLROnPlateau expects the validation metric)
+    try:
+        scheduler.step(test_loss.item())
+    except Exception:
+        # Fallback for schedulers that do not require a metric
+        scheduler.step()
 
     if test_accuracy > best_accuracy:
         best_accuracy = test_accuracy
@@ -146,6 +170,25 @@ print("\nBEST TEST ACCURACY: ", best_accuracy, " in epoch ", best_epoch)
 ####################################################################
 # Load best weights
 ####################################################################
+
+# Plot accuracy history
+try:
+    epochs_range = range(1, epochs + 1)
+    plt.figure()
+    plt.plot(epochs_range, train_acc_history, label='Train Acc')
+    plt.plot(epochs_range, test_acc_history, label='Test Acc')
+    plt.xlabel('Epoch')
+    plt.ylabel('Accuracy (%)')
+    plt.title('Accuracy vs Epochs')
+    plt.legend()
+    plt.grid(True)
+    plt.tight_layout()
+    plt.savefig('accuracy_plot.png', dpi=150)
+    print('Saved accuracy plot to accuracy_plot.png')
+    plt.close()
+except Exception as e:
+    print('Could not save accuracy plot:', e)
+
 
 # Load best weights
 net.load_state_dict(torch.load("best_model_cifar10.pt"))
