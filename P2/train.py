@@ -28,7 +28,7 @@ print("Device: ", device)
 train_dataset, test_dataset = load_cifar10_data()
 
 # Create dataloaders
-batch_size = 128
+batch_size = 256
 train_dataloader, test_dataloader = create_dataloaders(
     train_dataset, test_dataset, batch_size=batch_size
 )
@@ -48,28 +48,23 @@ print("Params: ", count_parameters(net))
 # Training settings
 ####################################################################
 
-criterion = nn.CrossEntropyLoss()
 # Training epochs
 epochs = 100
 
-# Loss
-criterion = nn.CrossEntropyLoss()
+# Loss with label smoothing to reduce overconfidence
+criterion = nn.CrossEntropyLoss(label_smoothing=0.1)
 
 # Optimizer: AdamW with stronger weight decay to improve generalization
-# Weight decay encourages smaller weights which typically improves generalization.
 optimizer = optim.AdamW(net.parameters(), lr=0.001, weight_decay=0.05)
 print("Optimizer: AdamW with lr=0.001, weight_decay=0.05")
 
 # Scheduler: Cosine Annealing for smooth LR decay (use one full cycle over `epochs`).
-# This helps the model "settle" gently and can reduce overfitting compared to a high
-# constant LR late in training.
-# scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=1e-6)
-# print("Scheduler: CosineAnnealingLR (T_max=epochs)")
+scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=1e-6)
+print("Scheduler: CosineAnnealingLR (T_max=epochs)")
 
-# Alternative (commented): if you prefer ReduceLROnPlateau, consider lowering factor
-# and increasing patience, e.g.:
-scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='min', factor=0.1, patience=5)
-print("Scheduler: ReduceLROnPlateau (factor=0.1, patience=5)")
+# Mixup disabled for this run
+use_mixup = False
+
 # Lists to store accuracy history
 train_acc_history = []
 test_acc_history = []
@@ -99,7 +94,7 @@ for epoch in range(epochs):
             # zero the parameter gradients
             optimizer.zero_grad()
 
-            # Forward
+            # Forward (mixup disabled)
             outputs = net(images)
             loss = criterion(outputs, labels)
 
@@ -109,8 +104,7 @@ for epoch in range(epochs):
             # Update gradients
             optimizer.step()
 
-            # one hot -> labels
-            labels = torch.argmax(labels, dim=1)
+            # labels are integer indices now
             pred = torch.argmax(outputs, dim=1)
             train_correct += pred.eq(labels).sum().item()
 
@@ -133,10 +127,7 @@ for epoch in range(epochs):
                 outputs = net(images)
                 test_loss += criterion(outputs, labels)
 
-                # one hot -> labels
-                labels = torch.argmax(labels, dim=1)
                 pred = torch.argmax(outputs, dim=1)
-
                 test_correct += pred.eq(labels).sum().item()
 
     test_loss /= len(test_dataloader)
@@ -150,12 +141,8 @@ for epoch in range(epochs):
         epoch + 1, train_loss, test_loss, train_accuracy, test_accuracy, optimizer.param_groups[0]['lr']
     ))
 
-    # Update learning rate (ReduceLROnPlateau expects the validation metric)
-    try:
-        scheduler.step(test_loss.item())
-    except Exception:
-        # Fallback for schedulers that do not require a metric
-        scheduler.step()
+    # Update learning rate (CosineAnnealingLR does not require a metric)
+    scheduler.step()
 
     if test_accuracy > best_accuracy:
         best_accuracy = test_accuracy

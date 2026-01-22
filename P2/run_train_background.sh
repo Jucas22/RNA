@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+#!/bin/bash
+# SBATCH -p docencia 
+# SBATCH --gres=gpu:1 
+# SBATCH --cpus-per-task=12 
+# SBATCH --time=12:00:00 
+# SBATCH --job-name=RNA
+# SBATCH -o salida_%j.log
+# SBATCH --mem=32G
 set -euo pipefail
 
 # Script to run train.py in unbuffered mode, wait for completion,

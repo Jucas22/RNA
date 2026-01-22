@@ -1,0 +1,294 @@
+Máster en Inteligencia Artificial, Reconocimiento de Formas
+                        e Imagen Digital
+         Asignatura: Redes Neuronales Artificiales
+
+
+
+
+      Practicas de la asignatura
+
+                             Memoria
+
+
+
+
+          Alumno: Juan Castelló Beltrán
+          Fecha:                          22 de enero de 2026
+1.      Introducción:
+    En este documento vamos a explicar como se han realizado las dos practicas de la
+asignatura, y el procedimiento que se ha llevado a cabo hasta conseguir los objetivos de
+tasa de acierto propuestos.
+    Pero antes de continuar con la explicación del proceso, vamos a hablar de la estruc-
+tura de archivos. Hemos tratado de utilizar una estructura de archivos que nos permita
+mantener el código ordenado y flexible. Esto nos permite trabajar de una manera más
+eficiente y es buena practica para futuros trabajos relacionados con la clasificación o las
+Redes Neuronales.
+    Esta separación por responsabilidades tiene varias ventajas:
+
+       Mantenimiento más sencillo: localizar y modificar una parte concreta (por ejem-
+       plo, cambiar la arquitectura del modelo) no afecta al resto de ficheros.
+
+       Reutilización de código: los módulos de datos y modelo pueden reutilizarse en
+       futuras prácticas sin necesidad de reescribirlos.
+
+       Flexibilidad y escalabilidad: si en el futuro se añaden nuevas variantes de mo-
+       delos o diferentes esquemas de entrenamiento, basta con crear nuevos ficheros o
+       ampliar los existentes respetando esta estructura.
+
+       Claridad del flujo de trabajo: la estructura refleja el pipeline típico en redes
+       neuronales (datos → loaders → modelo → entrenamiento), lo que facilita entender
+       rápidamente el proyecto, tanto para nosotros como para cualquier otra persona que
+       revise el código.
+
+     Una vez la estructura utilizada esta clara, procedemos a explicar las practicas en si.
+
+
+2.      Practica 1: MNIST
+2.1.     Introducción:
+    En esta primera práctica el objetivo principal ha sido diseñar, entrenar y evaluar
+distintas redes neuronales artificiales para un problema de clasificación de MNIST, co-
+menzando por modelos sencillos y progresivamente incorporando técnicas modernas de
+regularización y mejora del entrenamiento. Los principales hitos de esta práctica son los
+siguientes:
+
+       Partir de una red neuronal base.
+
+       Analizar su rendimiento inicial.
+
+
+                                              1
+       Introducir técnicas de optimización
+
+       Organizar el código y resultados en una estructura de archivos clara y modular
+
+
+2.2.     Desarrollo:
+   Vamos a dividir el desarrollo en dos partes: la primera sin utilizar la técnica de Data
+Augmentation, y la segunda parte, introduciendo esa técnica, que resulta calve para la
+mejora notable del sistema.
+
+2.2.1.    Antes de Data Augmentation:
+
+Cuadro 1: Resultados de experimentos con arquitecturas MLP ordenados por precisión
+(Accuracy) ascendente
+
+ Arquitectura              BN    DO     Act.         Parámetros      LR      Opt.    Sched.   Acc. ( %)
+ 784→512→256→128            No   No    Sigmoid            567,434    0.01    -        No       97.88
+ 784→1024→512               No   No     ReLU            1,333,770   0.001    -        No       98.21
+ 784→1024→512→512→256       Sí   No    Sigmoid          1,729,802   0.0001   -        No       98.35
+ 784→512→256→128            Sí   0.3    ReLU              569,226    0.01    Adam    RLoP      98.42
+ 784→1024→512→512→256       Sí   No    Sigmoid          1,729,802   0.0001   Adam     No       98.44
+ 784→512→256→128            Sí   No    Sigmoid            569,226     0.1    -        No       98.50
+ 784→512→256→256            No   No    Sigmoid            601,610     0.1    -        No       98.64
+ 784→1024→1024→512          Sí   0.3   Sigmoid          2,388,490   0.0001   AdamW    No       98.67
+ 784→512→256→128            Sí   0.3    ReLU              569,226   0.0001   Adam     No       98.69
+ 784→512→512→256            Sí   No    Sigmoid            801,034   0.0001   -        No       98.74
+ 784→1024→556→228           Sí   0.3   Sigmoid          1,506,642    0.01    Adam    RLoP      98.85
+
+
+   BN: Batch Normalization; DO: Dropout; Act: Activación; RLoP: ReduceLROnPlateau.
+
+   A partir de los datos presentados en la Tabla 1, se observa una progresión ascendente
+en el rendimiento de las redes neuronales a medida que se incorporan técnicas avanzadas
+de optimización y regularización.
+   Inicialmente, con arquitecturas MLP sencillas, se logró alcanzar una precisión del
+98,64 %. Este es un resultado notable para una red de cuatro capas sin tratamientos
+adicionales. Sin embargo, el análisis detallado de la evolución del entrenamiento permite
+identificar tres factores clave que impulsaron el Accuracy hasta el máximo de 98,85 %:
+
+1. Estabilización mediante Batch Normalization (BN): En las etapas iniciales, el
+     modelo mostraba una alta sensibilidad a la inicialización de los pesos y a la tasa de
+     aprendizaje (LR). Al integrar capas de Batch Normalization, se logró normalizar
+     las activaciones de las capas intermedias. Esto mitigó el problema del desvanecimien-
+     to del gradiente, permitiendo flujos de optimización más estables. Como resultado,
+     fue posible emplear tasas de aprendizaje más agresivas, acelerando la convergencia
+     y permitiendo que la red alcanzara soluciones de menor pérdida en menos épocas.
+
+
+
+
+                                                 2
+2. Regularización con Dropout (DO): Con el aumento de la capacidad del modelo
+     (llegando a superar los 2 millones de parámetros), apareció el riesgo de sobreajus-
+     te (overfitting). La introducción de Dropout entre las capas ocultas obligó a la
+     red a aprender representaciones redundantes, evitando que el modelo dependiera
+     excesivamente de neuronas específicas. Esta técnica mejoró significativamente la ca-
+     pacidad de generalización, traduciéndose en una mejora directa en la precisión sobre
+     el conjunto de test.
+
+3. Optimización Adaptativa y Schedulers: La transición de un descenso de gradien-
+     te estándar hacia algoritmos como Adam y AdamW fue fundamental. A diferencia
+     de los métodos de tasa fija, estos optimizadores ajustan el LR de forma individual
+     para cada parámetro. Complementando esto con el uso de un Scheduler (ReduceL-
+     ROnPlateau), el sistema fue capaz de reducir la tasa de aprendizaje al detectar un
+     estancamiento en la pérdida, permitiendo un ajuste fino (fine-tuning) en las últimas
+     etapas del entrenamiento para alcanzar el óptimo global de 98,85 %.
+
+   Finalmente, cabe destacar que el mejor rendimiento se obtuvo no solo mediante la
+adición de estas técnicas, sino mediante el ajuste de la arquitectura, reduciendo el salto
+(gap) entre la última capa oculta y la capa de clasificación, lo que facilitó una transferencia
+de características más eficiente hacia la salida final.
+
+2.2.2.    Con Data Augmentation:
+
+           Cuadro 2: Resultados de experimentos MLP con Data Augmentation
+
+ Arquitectura             BN    DO      Act.     Parámetros       LR      Opt.    Sched.     Acc. ( %)
+ 784→1024→556→228          Sí   0.3   ReLU/Sig       1,506,642   0.001    Adam    OneCycle    99.10
+ 784→1024→556→228          Sí   0.3   ReLU/Sig       1,506,642    0.01    Adam     RLoP       99.14
+ 784→1024→512→256          Sí   0.4    ReLU          1,466,122   0.0005   AdamW    RLoP       99.28
+ 784→1024→512→256          Sí   0.4    ReLU          1,466,122   0.0005   AdamW    RLoP       99.30
+ 784→1024→512→256          Sí   0.4    ReLU          1,466,122   0.0005   AdamW    RLoP       99.37
+ 784→1024→512→256          Sí   0.4    ReLU          1,466,122   0.0005   AdamW    RLoP       99.41
+
+
+         Nota: Todos los modelos utilizan rotación, traslación, escala y Random Erasing.
+
+    Con el objetivo de mejorar la capacidad de generalización del modelo y alcanzar pre-
+cisiones superiores al 99 %, se implementó un flujo de transformaciones aleatorias sobre
+el conjunto de entrenamiento, con el fin de añadir un cierto grado de modificación de los
+datos para aumentar la variabilidad, pero sin añadir mucha modificación puesto que si te
+pasas de rotación por ejemplo, un numero puede no ser el mismo que antes. Las técnicas
+aplicadas fueron:
+
+      RandomRotation (±15◦ ): Se rotan las imágenes aleatoriamente dentro de un
+      rango de 15 grados. Esto ayuda a que la red reconozca dígitos incluso si están
+
+
+                                                 3
+       ligeramente inclinados, una variación muy común en la escritura manual humana.
+       No se realiza mayor rotación para no corromper los datos (un 6 al revés se lee como
+       un 9 y ya no es el mismo numero).
+
+       RandomAffine (Traslación y Escala):
+
+         • Traslación (10 %): Desplaza el dígito horizontal o verticalmente. Esto enseña
+           a la red que la posición exacta del número en el cuadro no altera su identidad
+           (invarianza espacial).
+         • Escala (90 % − 110 %): Modifica el tamaño del dígito. Permite que el modelo
+           sea robusto ante variaciones en el grosor y tamaño del trazo.
+
+       Normalización: Se ajustaron los valores de los píxeles utilizando la media y desvia-
+       ción estándar del dataset. Esto acelera la convergencia al asegurar que las entradas
+       tengan una distribución similar, facilitando el trabajo de las capas de Batch Nor-
+       malization.
+
+       RandomErasing (p = 0,5): Esta es una técnica de regularización fuerte que borra
+       aleatoriamente una pequeña sección de la imagen (entre el 2 % y el 10 % del área
+       total).
+
+         • Propósito: Obliga a la red a no depender de una única parte del dígito para
+           clasificarlo. Por ejemplo, si el centro de un ’8’ está borrado, la red debe aprender
+           a identificarlo por sus bordes o curvaturas restantes.
+
+   Gracias a este proceso de aumentar la varianza de los datos de entrada, se han conse-
+guido obtener mejores valores de acierto, hasta llegar a un 99.41 %.
+
+
+3.      Practica 2: CIFAR-10
+3.1.     Introducción:
+    En esta segunda práctica, el objetivo principal es el diseño, implementación y optimiza-
+ción de Redes Neuronales Convolucionales (CNN) aplicadas al dataset CIFAR-10.
+A diferencia del problema anterior con MNIST, CIFAR-10 presenta un desafío significa-
+tivamente mayor debido a la naturaleza de sus imágenes: fotografías en color (RGB) de
+objetos del mundo real con variabilidad en fondos, iluminación y texturas.
+    El enfoque de esta práctica se basa en la evolución de una arquitectura convolucional
+propia, explorando cómo la jerarquía de capas y el procesamiento espacial de la infor-
+mación permiten extraer características complejas imposibles de capturar mediante redes
+densas convencionales. Los principales hitos de esta práctica son los siguientes:
+
+
+                                               4
+        Diseño de una arquitectura CNN desde cero: Implementar una estructura de
+        bloques convolucionales con extracción progresiva de características.
+
+        Gestión de la complejidad espacial: Analizar el impacto de las capas de Pooling
+        y el aumento de canales en la representación de la información.
+
+        Regularización avanzada: Evaluar el uso de técnicas como Spatial Dropout (Dro-
+        pout2d) y Batch Normalization para estabilizar el entrenamiento en redes profundas.
+
+        Optimización del Clasificador: Refinar la transición entre las capas convolucio-
+        nales y las capas densas (Fully Connected) para maximizar la precisión en las 10
+        categorías de objetos.
+
+        Invarianza mediante Data Augmentation: Aplicar transformaciones aleatorias
+        para dotar al modelo de robustez frente a traslaciones, rotaciones y oclusiones par-
+        ciales.
+
+
+3.2.      Desarrollo:
+
+Cuadro 3: Evolución final de modelos: Comparativa de alta capacidad y arquitecturas
+híbridas
+
+ Exp.    Arquitectura      Técnicas Clave       Parámetros       Opt./Sched.     Épocas   Acc. ( %)
+ 1-2     SimpleCNN          BN + Dropout               1.8 M    AdamW / Cosine   100       84.74
+  3      DeepCNN         Bloques 1024 canales          7.8 M    AdamW / Cosine   60        86.58
+  4      ResidualNet       Skip Connections           21.1 M    AdamW / Cosine   60        88.96
+  5      ResidualNet        Mixup + RLoP              21.1 M    AdamW / RLoP     60+       90.17
+  6      Wide-ResNet    Deep-Residual Blocks         58.8 M    AdamW / Cosine    100       91.61
+  7      AdvancedCNN    VGG-style Deep + FC         108.3 M      SGD / RLoP      100       92.91
+
+
+
+    En esta tabla podemos ver la evolución de nuestras pruebas, y como ha ido mejorando
+el Acc a medida que añadíamos distintas técnicas.
+    Primero probamos como se comportaría el problema con una CNN simple, con con-
+volucionales de 32 a 512 canales intercalando Batch Normalization (BN) después de cada
+una de las convolucionales y MaxPool, con un par de capas en la red lineal final, pasando
+de 512 a 10 (el numero de capas de la solución). Esta CNN resultó con un Acc inicial
+de 84.55 %, lejos del 14 % de error mínimo que se requería en esta práctica. Decidimos
+realizar algunas pruebas extras con este modelo de CNN, añadiendo un Dropout después
+de cada BN, consiguiendo unas decimas más de acierto, pero todavía lejos de nuestro
+objetivo.
+    Después de este modelo, tratamos de añadir el numero de canales que se extraían
+después de cada convolución, pasando a tener 64 canales en la primera y 1024 en la úl-
+tima. Además, decidimos trabajar un poco en el clasificado lineal, (donde se concentra
+
+
+
+                                                5
+la mayoría de los parámetros) al cual le añadimos un par de capas, resultando finalmen-
+te en: Linear(1024-1024)-ReLu-BN-Dropout–Linear(1024-512)-ReLu-BN-Linear(512-10).
+Con estos dos cambios conseguimos un pequeño salto de acierto en el test, pasando hasta
+un 86.58 % de Accuracy, lo cual empezaba a estar mejor pero todavía había mucho margen
+de mejora.
+    A partir de este punto, implementamos una arquitectura basada en Residual Blocks
+(Bloques Residuales). La esencia de esta técnica radica en las "skip connections.o cone-
+xiones de salto, que permiten que la entrada de un bloque se sume directamente a su
+salida (y = F (x) + x). Al permitir que la información "salteçapas, mitigamos el problema
+del desvanecimiento del gradiente (vanishing gradient), facilitando que el modelo aprenda
+funciones de identidad y optimice una red mucho más profunda y compleja (21 millones
+de parámetros) de forma más estable. Con este cambio estructural, logramos un salto
+cualitativo en la capacidad de extracción de características, alcanzando un 88.96 % de
+precisión en 60 épocas.
+    Finalmente, para superar la barrera del 90 %, introdujimos dos mejoras bastante no-
+tables: la regularización mediante Mixup y el scheduler ReduceLROnPlateau (RLoP). El
+Mixup consiste en un aumento de datos por conexividad, donde se generan nuevos datos
+mezclando combinando imágenes y sus etiquetas correspondientes; RLoP monitoriza la
+pérdida de validación y reduce la tasa de aprendizaje solo cuando detecta un estancamien-
+to. Con esto, fuimos capaces de aumentar hasta el 90.17 % de Acc. Sin embargo, todavia
+quedaba lejos del 92 % que teníamos como objetivo, por lo tanto decidimos aumentar el
+numero de parámetros de esta red, añadiendo dos convoluciones mas por cada Resudial
+Block, ademas de aumentando también el numero de parámetros de la red lineal. Al ca-
+si duplicar el numero de parámetros en el experimento 6, conseguimos llegar hasta un
+91.61 %, sin superar todavía el objetivo del 92 %.
+    Como último experimento (Experimento 7), decidimos realizar un cambio de paradig-
+ma basándonos en los resultados anteriores. Optamos por regresar a una arquitectura de
+tipo CNN pura (estilo VGG) pero escalada masivamente, con 9 capas convolucionales y un
+clasificador lineal de extrema capacidad (capas de 8192 y 4096 neuronas). En esta configu-
+ración, revertimos el uso de Mixup, ya que con un modelo de tal magnitud (108 millones
+de parámetros), la red demostró capacidad suficiente para aprender fronteras de decisión
+precisas sin necesidad de regularización sintética. Finalmente, sustituimos el optimizador
+AdamW por SGD con Momentum; este cambio fue determinante, ya que el SGD suele
+favorecer una mejor generalización en modelos sobreparametrizados al encontrar mínimos
+más estables en la superficie de pérdida. Gracias a esta combinación de capacidad bruta
+y optimización refinada, logramos alcanzar un 92.91 % de Accuracy, superando con éxito
+el objetivo final de la práctica.
+
+
+
+
+                                            6
+

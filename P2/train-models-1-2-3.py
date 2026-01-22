@@ -4,9 +4,9 @@ import torch.optim as optim
 from tqdm import tqdm
 import matplotlib.pyplot as plt
 
-from dataset import load_cifar10_data
+from P2.dataset7 import load_cifar10_data
 from dataloader import create_dataloaders
-from model import SimpleCNN, count_parameters
+from P2.model7 import SimpleCNN, count_parameters
 
 
 print("Torch version: ", torch.__version__)
